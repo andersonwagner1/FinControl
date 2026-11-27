@@ -2,7 +2,7 @@
   <div>
     <p class="eyebrow">VISÃO GERAL</p>
     <h1>Painel</h1>
-    <p class="subtitle">Acompanhe sua vida financeira em um só lugar.</p>
+    <p class="subtitle">.</p>
   </div>
 
 
@@ -242,6 +242,32 @@
   </section>
 </dialog>
 
+<dialog #modalConfirmacaoFechamento class="movement-dialog confirmation-dialog" aria-labelledby="confirmacao-fechamento-titulo">
+  <section class="movement-modal">
+    <header class="movement-modal-heading">
+      <div>
+        <p class="eyebrow">CONFIRMAR FECHAMENTO</p>
+        <h2 id="confirmacao-fechamento-titulo">{{ acaoFechamentoAbrir() ? 'Abrir mês?' : 'Fechar mês?' }}</h2>
+        <p class="subtitle">
+          {{ acaoFechamentoAbrir()
+            ? 'Lançamentos e atualizações de saldo voltarão a ser permitidos.'
+            : 'Enquanto estiver fechado, apenas consultas estarão disponíveis.' }}
+        </p>
+      </div>
+      <button class="modal-close" type="button" aria-label="Fechar" (click)="fecharModalConfirmacaoFechamento()">×</button>
+    </header>
+    <footer class="modal-actions">
+      <span></span>
+      <div>
+        <button class="modal-cancel" type="button" (click)="fecharModalConfirmacaoFechamento()">Cancelar</button>
+        <button class="modal-save" type="button" (click)="confirmarFechamentoMes()">
+          {{ acaoFechamentoAbrir() ? 'Abrir mês' : 'Fechar mês' }}
+        </button>
+      </div>
+    </footer>
+  </section>
+</dialog>
+
 <dialog #modalAjusteSaldo class="movement-dialog" aria-labelledby="ajuste-saldo-titulo" (click)="($event.target === $event.currentTarget) && fecharModalAjusteSaldo()">
   <section class="movement-modal">
     <header class="movement-modal-heading">
@@ -309,16 +335,22 @@
   <div class="section-heading">
     <div><h2>Movimentação</h2><p>Suas movimentações para o período selecionado.</p></div>
      <div class="section-actions">
-     <button class="modal-cancel" type="button" (click)="abrirModalAjusteSaldo()" [disabled]="!bancoContaSelecionada() || carregandoBancosContas() || ajustandoSaldo()">
+     <button class="modal-cancel" type="button" (click)="abrirModalAjusteSaldo()" [disabled]="!bancoContaSelecionada() || carregandoBancosContas() || ajustandoSaldo() || competenciaFechada()">
     <span aria-hidden="true">✎</span> Ajustar Saldo
   </button>
-     <button class="modal-cancel" type="button" (click)="atualizarSaldo()" [disabled]="!bancoContaSelecionada() || carregandoBancosContas() || atualizandoSaldo()">
+     <button class="modal-cancel" type="button" (click)="atualizarSaldo()" [disabled]="!bancoContaSelecionada() || carregandoBancosContas() || atualizandoSaldo() || competenciaFechada()">
     <span aria-hidden="true">＋</span> {{ atualizandoSaldo() ? 'Atualizando...' : 'Atualizar Saldo' }}
+  </button>
+     <button class="modal-cancel" type="button" (click)="fecharOuAbrirMes()" [disabled]="!bancoContaSelecionada() || fechandoCompetencia() || carregandoResumo() || carregandoCompetenciaId() || !competenciaSelecionadaId()">
+    {{ fechandoCompetencia() ? 'Processando...' : (competenciaFechada() ? 'Abrir Mês' : 'Fechar Mês') }}
   </button>
      </div>
   </div>
   @if (erroAtualizacaoSaldo()) {
     <p class="form-state-message form-state-error" role="alert">{{ erroAtualizacaoSaldo() }}</p>
+  }
+  @if (competenciaFechada()) {
+    <p class="form-state-message" role="status">A competência e a conta selecionadas estão fechadas. Não é possível realizar lançamentos ou atualizar o saldo; apenas consultas estão disponíveis.</p>
   }
   <div class="table-wrap">
     <table>
@@ -362,8 +394,8 @@
                   @if (movimentacao.vinculada) {
                   <small>Transferência vinculada: edição e exclusão bloqueadas.</small>
                 }@else if (!movimentacao.vinculada){
-                   <button type="button" class="row-action-button edit-row-button" [disabled]="movimentacao.vinculada || salvandoNovoLancamento() || excluindoMovimentacao()" [attr.title]="movimentacao.vinculada ? 'Transferências vinculadas não podem ser alteradas.' : 'Editar movimentação'" [attr.aria-label]="'Editar movimentação de ' + movimentacao.tipoMovimentacao" (click)="abrirEdicaoMovimentacao(movimentacao.identificador)">Editar</button>
-                  <button type="button" class="row-action-button delete-row-button" [disabled]="movimentacao.vinculada || salvandoNovoLancamento() || excluindoMovimentacao()" [attr.title]="movimentacao.vinculada ? 'Transferências vinculadas não podem ser excluídas.' : 'Excluir movimentação'" [attr.aria-label]="'Excluir movimentação de ' + movimentacao.tipoMovimentacao" (click)="abrirConfirmacaoExclusao(movimentacao.identificador)">Excluir</button>
+                  <button type="button" class="row-action-button edit-row-button" [disabled]="movimentacao.vinculada || competenciaFechada() || salvandoNovoLancamento() || excluindoMovimentacao()" [attr.title]="movimentacao.vinculada ? 'Transferências vinculadas não podem ser alteradas.' : 'Editar movimentação'" [attr.aria-label]="'Editar movimentação de ' + movimentacao.tipoMovimentacao" (click)="abrirEdicaoMovimentacao(movimentacao.identificador)">Editar</button>
+                  <button type="button" class="row-action-button delete-row-button" [disabled]="movimentacao.vinculada || competenciaFechada() || salvandoNovoLancamento() || excluindoMovimentacao()" [attr.title]="movimentacao.vinculada ? 'Transferências vinculadas não podem ser excluídas.' : 'Excluir movimentação'" [attr.aria-label]="'Excluir movimentação de ' + movimentacao.tipoMovimentacao" (click)="abrirConfirmacaoExclusao(movimentacao.identificador)">Excluir</button>
              
                 }
 

@@ -125,6 +125,7 @@ export class ComponenteCartoesCredito implements OnInit, OnDestroy {
     'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro',
   ];
   protected dataMovimentacao = this.obterDataAtual();
+  protected competenciaLancamento = '';
   protected valorCompra: number | null = null;
   protected observacao = '';
   protected numeroParcelas = 1;
@@ -168,6 +169,7 @@ export class ComponenteCartoesCredito implements OnInit, OnDestroy {
     this.valorCompra = null;
     this.observacao = '';
     this.numeroParcelas = 1;
+    this.competenciaLancamento = this.periodoParaInput(this.anoSelecionado(), this.mesSelecionado());
     this.dataMovimentacao = this.obterDataInicialCompra();
     this.modalNovoLancamento().nativeElement.showModal();
   }
@@ -180,7 +182,19 @@ export class ComponenteCartoesCredito implements OnInit, OnDestroy {
     this.valorCompra = lancamento.vlCompra;
     this.observacao = this.observacaoDaParcela(lancamento);
     this.numeroParcelas = lancamento.nrParcelas;
+    const competencia = this.competenciasPorId().get(lancamento.competenciaId);
+    this.competenciaLancamento = competencia
+      ? this.periodoParaInput(competencia.nrAno, competencia.nrMes)
+      : '';
     this.modalNovoLancamento().nativeElement.showModal();
+  }
+
+  protected competenciaLancamentoValida(): boolean {
+    return this.competenciaDoLancamento() !== null;
+  }
+
+  protected competenciaLancamentoInvalida(): boolean {
+    return this.competenciaLancamento.length === 7 && !this.competenciaLancamentoValida();
   }
 
   protected fecharModalNovoLancamento(): void {
@@ -238,7 +252,7 @@ export class ComponenteCartoesCredito implements OnInit, OnDestroy {
   }
 
   protected salvarLancamento(): void {
-    const competencia = this.competenciaSelecionada();
+    const competencia = this.competenciaDoLancamento();
     const bancoContaId = this.bancoContaSelecionadaId();
     const tipo = this.tiposDebito().find((item) => item.id === this.tipoMovimentacaoSelecionadoId());
     const lancamentoEditando = this.lancamentoEditando();
@@ -248,15 +262,16 @@ export class ComponenteCartoesCredito implements OnInit, OnDestroy {
       || !dataMovimentacao || valorCompra === null
       || !Number.isFinite(valorCompra) || valorCompra <= 0
       || !tipo
+      || !competencia
       || (lancamentoEditando === null && (
-        !competencia || bancoContaId === null
+        bancoContaId === null
         || !Number.isInteger(this.numeroParcelas) || this.numeroParcelas < 1
       ))) {
       return;
     }
 
     if (lancamentoEditando) {
-      this.atualizarLancamento(lancamentoEditando, dataMovimentacao, valorCompra, tipo.id);
+      this.atualizarLancamento(lancamentoEditando, competencia, dataMovimentacao, valorCompra, tipo.id);
       return;
     }
 
@@ -325,11 +340,12 @@ export class ComponenteCartoesCredito implements OnInit, OnDestroy {
     });
   }
 
-  private atualizarLancamento(original: LancamentoCartaoCredito, data: string, valor: number, tipoMovimentacaoId: number): void {
+  private atualizarLancamento(original: LancamentoCartaoCredito, competencia: Competencia, data: string, valor: number, tipoMovimentacaoId: number): void {
     const observacao = this.observacao.trim();
     const sufixoParcela = /\s\[\d+\s\/\s\d+\]$/.exec(original.dsObservacao ?? '')?.[0] ?? '';
     const dados: AtualizacaoLancamentoCartaoCredito = {
       ...original,
+      competenciaId: competencia.id,
       nrDia: data.slice(8, 10),
       dtMovimentacao: `${data}T00:00:00.000Z`,
       vlCompra: valor,
@@ -473,5 +489,19 @@ export class ComponenteCartoesCredito implements OnInit, OnDestroy {
     const observacao = lancamento.dsObservacao ?? '';
     const sufixoParcela = /\s\[\d+\s\/\s\d+\]$/.exec(observacao);
     return sufixoParcela ? observacao.slice(0, sufixoParcela.index) : observacao;
+  }
+
+  private competenciaDoLancamento(): Competencia | null {
+    const correspondencia = /^(\d{4})-(\d{2})$/.exec(this.competenciaLancamento);
+    if (!correspondencia) {
+      return null;
+    }
+    const ano = Number(correspondencia[1]);
+    const mes = Number(correspondencia[2]);
+    return this.competencias().find((competencia) => competencia.nrAno === ano && competencia.nrMes === mes) ?? null;
+  }
+
+  private periodoParaInput(ano: number, mes: number): string {
+    return `${ano}-${String(mes).padStart(2, '0')}`;
   }
 }

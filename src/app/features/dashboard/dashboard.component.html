@@ -133,6 +133,15 @@
         <h3>Relatorio</h3>
         <span class="card-subtitle">Movimentações mensais de {{ anoRelatorio }}</span>
       </div>
+      <label class="report-account-filter">
+        <span>Banco / conta</span>
+        <select [ngModel]="bancoContaId" (ngModelChange)="alterarBancoConta($event)">
+          <option [ngValue]="0">Todos</option>
+          <option *ngFor="let conta of contasOriginais" [ngValue]="conta.id" [disabled]="conta.id == null">
+            {{ getBancoContaNome(conta) }}
+          </option>
+        </select>
+      </label>
       <span class="card-subtitle" *ngIf="carregandoRelatorio">Carregando...</span>
       <span class="card-subtitle" *ngIf="erroRelatorio">Não foi possível carregar o relatório.</span>
     </div>
@@ -148,35 +157,61 @@
             <th>Rendimento</th>
             <th>Total Credito</th>
             <th>Rendimento Negativo</th>
-            <th>Cartao</th>
             <th>Aplicação</th>
             <th>Debito</th>
             <th>mensal</th>
             <th>Total Debito</th>
             <th>Saldo final</th>
+            <th>Saldo final movimentacao</th>
           </tr>
         </thead>
         <tbody>
-          <tr *ngFor="let linha of relatorioMensal">
-            <th scope="row">{{ linha.mes }}</th>
+          <tr *ngFor="let linha of relatorioMensal" >
+            <th scope="row">{{ linha.mes }} </th>
             <td>{{ linha.saldoAnterior | currencyBr }}</td>
-            <td>{{ linha.resgate | currencyBr }}</td>
-            <td>{{ linha.renda | currencyBr }}</td>
-            <td>{{ linha.credito | currencyBr }}</td>
-            <td>{{ linha.rendimento | currencyBr }}</td>
+            <td><button class="report-value-button" [disabled]="!podeAbrirDetalhe(linha.resgate)" (click)="abrirDetalhamento(linha, 'RESGATE', linha.resgate)">{{ linha.resgate | currencyBr }}</button></td>
+            <td><button class="report-value-button" [disabled]="!podeAbrirDetalhe(linha.renda)" (click)="abrirDetalhamento(linha, 'RENDA', linha.renda)">{{ linha.renda | currencyBr }}</button></td>
+            <td><button class="report-value-button" [disabled]="!podeAbrirDetalhe(linha.credito)" (click)="abrirDetalhamento(linha, 'CREDITO', linha.credito)">{{ linha.credito | currencyBr }}</button></td>
+            <td><button class="report-value-button" [disabled]="!podeAbrirDetalhe(linha.rendimento)" (click)="abrirDetalhamento(linha, 'RENDIMENTO', linha.rendimento)">{{ linha.rendimento | currencyBr }}</button></td>
             <td class="report-total">{{ linha.totalCredito | currencyBr }}</td>
-            <td>{{ linha.rendimentoNegativo | currencyBr }}</td>
-            <td>{{ linha.cartao | currencyBr }}</td>
-            <td>{{ linha.aplicacao | currencyBr }}</td>
-            <td>{{ linha.debito | currencyBr }}</td>
-            <td>{{ linha.mensal | currencyBr }}</td>
+            <td><button class="report-value-button" [disabled]="!podeAbrirDetalhe(linha.rendimentoNegativo)" (click)="abrirDetalhamento(linha, 'RENDIMENTO_NEGATIVO', linha.rendimentoNegativo)">{{ linha.rendimentoNegativo | currencyBr }}</button></td>
+            <td><button class="report-value-button" [disabled]="!podeAbrirDetalhe(linha.aplicacao)" (click)="abrirDetalhamento(linha, 'APLICACAO', linha.aplicacao)">{{ linha.aplicacao | currencyBr }}</button></td>
+            <td><button class="report-value-button" [disabled]="!podeAbrirDetalhe(linha.debito)" (click)="abrirDetalhamento(linha, 'DEBITO', linha.debito)">{{ linha.debito | currencyBr }}</button></td>
+            <td><button class="report-value-button" [disabled]="!podeAbrirDetalhe(linha.mensal)" (click)="abrirDetalhamento(linha, 'MENSAL', linha.mensal)">{{ linha.mensal | currencyBr }}</button></td>
             <td class="report-total">{{ linha.totalDebito | currencyBr }}</td>
-            <td class="report-total">{{ linha.saldoFinal | currencyBr }}</td>
+            <td class="report-total">{{ linha.saldoFinal | currencyBr }}  {{linha.icCorreto}}</td>
+            <td class="report-total">{{ linha.saldoFinalMovimentacao | currencyBr }}</td>
           </tr>
         </tbody>
       </table>
     </div>
   </section>
+
+  <div class="detail-modal-backdrop" *ngIf="modalDetalheAberto" (click)="fecharDetalhamento()">
+    <section class="detail-modal" role="dialog" aria-modal="true" aria-labelledby="detail-modal-title" (click)="$event.stopPropagation()">
+      <div class="detail-modal-header">
+        <h3 id="detail-modal-title">{{ tituloDetalhe }}</h3>
+        <button type="button" class="detail-modal-close" aria-label="Fechar detalhamento" (click)="fecharDetalhamento()">×</button>
+      </div>
+      <div class="detail-modal-content">
+        <span *ngIf="carregandoDetalhe">Carregando detalhamento...</span>
+        <span *ngIf="erroDetalhe" class="detail-modal-error">Não foi possível carregar o detalhamento.</span>
+        <span *ngIf="!carregandoDetalhe && !erroDetalhe && detalheRelatorio.length === 0">Nenhum lançamento encontrado.</span>
+        <table *ngIf="!carregandoDetalhe && !erroDetalhe && detalheRelatorio.length > 0" class="detail-table">
+          <thead><tr><th>Banco / conta</th><th>Tipo</th><th>Valor</th></tr></thead>
+          <tbody><tr *ngFor="let detalhe of detalheRelatorio">
+            <td>{{ detalhe.bancoConta }}</td>
+            <td>{{ detalhe.dsTipoMovimentacao }}</td>
+            <td>{{ detalhe.valor | currencyBr }}</td>
+          </tr></tbody>
+          <tfoot><tr>
+            <th colspan="2">Total</th>
+            <th>{{ totalDetalheRelatorio() | currencyBr }}</th>
+          </tr></tfoot>
+        </table>
+      </div>
+    </section>
+  </div>
 
   <div class="card sankey-card sankey-card--echarts">
     <div class="card-header">

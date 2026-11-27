@@ -13,6 +13,9 @@ import { Investimento } from '../../core/models/investimento.model';
 import { InvestimentoService } from '../../core/services/investimento.service';
 import { Lancamento } from '../../core/models/lancamento.model';
 import { Categoria } from '../../core/models/categoria.model';
+import { Competencia } from '../../modelos/cartao-credito';
+import { ServicoCompetencias } from '../../servicos/competencias';
+import { ServicoMovimentacoesFinais } from '../../servicos/movimentacoes-finais';
 
 @Component({
   selector: 'app-lancamentos',
@@ -63,6 +66,12 @@ export class LancamentosComponent implements OnInit {
   processandoAcao = false;
   mensagemAcaoSucesso = '';
   mensagemAcaoErro = '';
+  competencias: Competencia[] = [];
+  competenciaSelecionadaId: number | null = null;
+  competenciaFechada = false;
+  carregandoStatusCompetencia = false;
+  fechandoCompetencia = false;
+  private requisicaoStatusCompetencia = 0;
   ngOnInit(): void {
     this.bancoService.getBancos().subscribe(b=>{
       this.bancos = b
@@ -91,7 +100,10 @@ export class LancamentosComponent implements OnInit {
           ));
           });
 
-    this.contaService.getContas().subscribe(c => { this.contas = c; })
+    this.contaService.getContas().subscribe(c => {
+      this.contas = c;
+      this.carregarStatusCompetencia();
+    })
     
      this.form = this.fb.group({
       bancoContaId: ['', Validators.required],
@@ -109,6 +121,7 @@ export class LancamentosComponent implements OnInit {
 
 
      this.carregarPagina();
+     this.carregarCompetencias(Number(this.filtroCompetencia.substring(0, 4)));
     
   }
 
@@ -119,9 +132,15 @@ export class LancamentosComponent implements OnInit {
     private categoriaService: CategoriaService,
     private investimentoService: InvestimentoService,
     private fb: FormBuilder,
+    private servicoCompetencias: ServicoCompetencias,
+    private servicoMovimentacoesFinais: ServicoMovimentacoesFinais,
   ) {}
 
   abrirModal(tipo: 'DEBITO' | 'CREDITO' | 'TRANSFERENCIA' | 'APLICACAO' | 'RESGATE'): void {
+    if (this.competenciaFechada) {
+      this.mensagemAcaoErro = 'A competência selecionada está fechada. Apenas consultas estão disponíveis.';
+      return;
+    }
     this.isEditando = false;
     this.lancamentoIdEditando = null;
     this.tipoModal = tipo;
@@ -153,14 +172,13 @@ export class LancamentosComponent implements OnInit {
 
   }
 
-
   fecharModal(): void {
       this.showModal = false;
   }
 
   atualizarMovimentacao(): void {
     const bancoContaId = this.obterContaSelecionada();
-    if (!bancoContaId || this.processandoAcao) return;
+    if (!bancoContaId || this.processandoAcao || this.competenciaFechada) return;
 
     this.limparMensagensAcao();
     this.processandoAcao = true;
@@ -180,7 +198,7 @@ export class LancamentosComponent implements OnInit {
   }
 
   abrirModalSaldo(): void {
-    if (!this.obterContaSelecionada()) return;
+    if (!this.obterContaSelecionada() || this.competenciaFechada) return;
     this.saldoFinalInformado = null;
     this.limparMensagensAcao();
     this.showSaldoModal = true;
@@ -193,7 +211,7 @@ export class LancamentosComponent implements OnInit {
 
   salvarSaldoFinal(): void {
     const bancoContaId = this.obterContaSelecionada();
-    if (!bancoContaId || this.saldoFinalInformado === null || !Number.isFinite(this.saldoFinalInformado) || this.processandoAcao) {
+    if (!bancoContaId || this.competenciaFechada || this.saldoFinalInformado === null || !Number.isFinite(this.saldoFinalInformado) || this.processandoAcao) {
       return;
     }
 
@@ -214,6 +232,38 @@ export class LancamentosComponent implements OnInit {
     });
   }
 
+  fecharOuAbrirMes(): void {
+    const bancoContaId = this.obterContaSelecionada();
+    if (!bancoContaId || this.competenciaSelecionadaId === null || this.fechandoCompetencia) return;
+
+    const acao = this.competenciaFechada ? 'abrir' : 'fechar';
+    const confirmado = window.confirm(
+      `Deseja ${acao} a competência ${this.filtroCompetencia} para a conta selecionada?\n\n` +
+      (this.competenciaFechada
+        ? 'Ao abrir, novos lançamentos e atualizações de saldo voltarão a ser permitidos.'
+        : 'Enquanto estiver fechada, serão permitidas apenas consultas.'),
+    );
+    if (!confirmado) return;
+
+    this.limparMensagensAcao();
+    this.fechandoCompetencia = true;
+    this.lancamentoService.fecharOuAbrirMes(bancoContaId, this.competenciaSelecionadaId).subscribe({
+      next: (resposta: unknown) => {
+        this.fechandoCompetencia = false;
+        this.mensagemAcaoSucesso = this.obterMensagemResposta(
+          resposta,
+          this.competenciaFechada ? 'Competência aberta com sucesso.' : 'Competência fechada com sucesso.',
+        );
+        this.carregarStatusCompetencia();
+        this.carregarPagina();
+      },
+      error: (erro: HttpErrorResponse) => {
+        this.fechandoCompetencia = false;
+        this.mensagemAcaoErro = this.obterMensagemErro(erro, 'Não foi possível alterar o fechamento da competência.');
+      },
+    });
+  }
+
   private obterContaSelecionada(): number | null {
     return this.filtroConta === 'todas' ? null : Number(this.filtroConta);
   }
@@ -221,6 +271,51 @@ export class LancamentosComponent implements OnInit {
   private limparMensagensAcao(): void {
     this.mensagemAcaoSucesso = '';
     this.mensagemAcaoErro = '';
+  }
+
+  private carregarCompetencias(ano: number): void {
+    this.servicoCompetencias.listarPorAno(ano).subscribe({
+      next: (competencias) => {
+        this.competencias = competencias;
+        this.carregarStatusCompetencia();
+      },
+      error: () => {
+        this.competencias = [];
+        this.competenciaSelecionadaId = null;
+        this.competenciaFechada = false;
+      },
+    });
+  }
+
+  private carregarStatusCompetencia(): void {
+    this.carregandoStatusCompetencia = false;
+    const bancoContaId = this.obterContaSelecionada();
+    const [ano, mes] = this.filtroCompetencia.split('-').map(Number);
+    const competencia = this.competencias.find(item => item.nrAno === ano && item.nrMes === mes);
+    this.competenciaSelecionadaId = competencia?.id ?? null;
+    this.competenciaFechada = false;
+
+    if (!bancoContaId || !competencia || !this.contas.length) {
+      this.carregandoStatusCompetencia = false;
+      return;
+    }
+
+    const conta = this.contas.find(item => item.id === bancoContaId);
+    if (!conta?.bancoId) return;
+
+    const requisicao = ++this.requisicaoStatusCompetencia;
+    this.carregandoStatusCompetencia = true;
+    this.servicoMovimentacoesFinais.consultar(ano, mes, conta.bancoId, bancoContaId).subscribe({
+      next: (resumo) => {
+        if (requisicao !== this.requisicaoStatusCompetencia) return;
+        this.competenciaFechada = resumo.icFechado === 'SIM';
+        this.carregandoStatusCompetencia = false;
+      },
+      error: () => {
+        if (requisicao !== this.requisicaoStatusCompetencia) return;
+        this.carregandoStatusCompetencia = false;
+      },
+    });
   }
 
   private obterMensagemResposta(resposta: unknown, mensagemPadrao: string): string {
@@ -236,6 +331,7 @@ export class LancamentosComponent implements OnInit {
   }
 
    alterarConta(): void {    
+    this.carregarStatusCompetencia();
     this.carregarPagina();
   }
 
@@ -344,6 +440,8 @@ export class LancamentosComponent implements OnInit {
       this.filtroConta = 'todas';
     }
     this.paginaAtual = 0;
+    this.carregarCompetencias(Number(this.filtroCompetencia.substring(0, 4)));
+    this.carregarStatusCompetencia();
     this.carregarPagina();
   }
 
@@ -377,6 +475,10 @@ export class LancamentosComponent implements OnInit {
 
 
   salvarLancamento(): void {
+    if (this.competenciaFechada) {
+      this.mensagemErro = 'A competência selecionada está fechada. Não é possível realizar lançamentos.';
+      return;
+    }
     if (this.form.invalid || this.salvando) {
       this.form.markAllAsTouched();
       return;
@@ -454,6 +556,10 @@ export class LancamentosComponent implements OnInit {
 
 
   editarLancamento(lancamento: Lancamento): void {
+    if (this.competenciaFechada) {
+      this.mensagemAcaoErro = 'A competência selecionada está fechada. Não é possível atualizar lançamentos.';
+      return;
+    }
     
     this.isEditando = true;
     this.lancamentoIdEditando = lancamento.id == undefined ? 0  :lancamento.id;
@@ -475,6 +581,10 @@ export class LancamentosComponent implements OnInit {
   }
 
   excluirLancamento(lancamento: Lancamento): void {
+    if (this.competenciaFechada) {
+      this.mensagemAcaoErro = 'A competência selecionada está fechada. Não é possível excluir lançamentos.';
+      return;
+    }
     this.lancamentoParaExcluir = lancamento;
     this.showConfirmacaoExclusao = true;
 

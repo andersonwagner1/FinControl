@@ -5,6 +5,7 @@ export interface LinhaDashboardFinanceiro {
   id: number;
   idConta: number | null;
   idBanco: number | null;
+  bancoContaId: number | null;
   bancoConta: string;
   dsObservacao: string;
   dtMovimentacao: string | null;

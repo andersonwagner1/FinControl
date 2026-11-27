@@ -6,35 +6,43 @@
       <p class="page-subtitle">Registre créditos e débitos em suas contas</p>
     </div>
     <div class="action-btns">
-      <button class="btn btn-success" (click)="abrirModal('CREDITO')">
+      <button class="btn btn-success" (click)="abrirModal('CREDITO')" [disabled]="competenciaFechada || carregandoStatusCompetencia">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
           <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
         </svg>
         Novo Crédito
       </button>
-      <button class="btn btn-danger" (click)="abrirModal('DEBITO')">
+      <button class="btn btn-danger" (click)="abrirModal('DEBITO')" [disabled]="competenciaFechada || carregandoStatusCompetencia">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
           <line x1="5" y1="12" x2="19" y2="12"/>
         </svg>
         Novo Débito
       </button>
-      <button class="btn btn-primary" (click)="abrirModal('TRANSFERENCIA')">
+      <button class="btn btn-primary" (click)="abrirModal('TRANSFERENCIA')" [disabled]="competenciaFechada || carregandoStatusCompetencia">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true">
           <path d="M7 7h13l-3-3M17 17H4l3 3"/><path d="M20 7l-3 3M4 17l3-3"/>
         </svg>
         Transferência
       </button>
-      <button class="btn btn-primary" (click)="atualizarMovimentacao()" [disabled]="filtroConta === 'todas' || processandoAcao">
+      <button class="btn btn-primary" (click)="atualizarMovimentacao()" [disabled]="filtroConta === 'todas' || processandoAcao || competenciaFechada">
         {{ processandoAcao ? 'Atualizando...' : 'Atualizar' }}
       </button>
-      <button class="btn btn-ghost" (click)="abrirModalSaldo()" [disabled]="filtroConta === 'todas' || processandoAcao">
-        Saldo
+      <button class="btn btn-ghost" (click)="abrirModalSaldo()" [disabled]="filtroConta === 'todas' || processandoAcao || competenciaFechada">
+        Saldo {{carregandoStatusCompetencia}} || {{!competenciaSelecionadaId}}
       </button>
+
+    
     </div>
   </div>
 
   <div class="alert-success" *ngIf="mensagemAcaoSucesso">{{ mensagemAcaoSucesso }}</div>
   <div class="alert-danger" *ngIf="mensagemAcaoErro">{{ mensagemAcaoErro }}</div>
+  <div class="alert-warning" *ngIf="competenciaFechada">
+    A competência {{ filtroCompetencia }} e a conta selecionada estão fechadas. Não é possível realizar lançamentos nem atualizar o saldo; apenas consultas estão disponíveis.
+  </div>
+  <div class="alert-warning" *ngIf="!competenciaFechada && carregandoStatusCompetencia">
+    Verificando se a competência e a conta selecionadas estão abertas...
+  </div>
 
   <!-- Summary cards -->
   <div class="summary-row">
@@ -172,8 +180,8 @@
           </td>
           <td style="text-align:center">
             <div style="display:flex;gap:4px;justify-content:center;">
-              <button class="btn btn-ghost btn-sm" (click)="editarLancamento(l)" title="Editar" [disabled]="l.transferenciaId">✏️</button>
-              <button class="btn btn-ghost btn-sm" style="color:var(--danger)" (click)="excluirLancamento(l)" title="Excluir" [disabled]="l.transferenciaId">🗑️</button>
+              <button class="btn btn-ghost btn-sm" (click)="editarLancamento(l)" title="Editar" [disabled]="l.transferenciaId || competenciaFechada">✏️</button>
+              <button class="btn btn-ghost btn-sm" style="color:var(--danger)" (click)="excluirLancamento(l)" title="Excluir" [disabled]="l.transferenciaId || competenciaFechada">🗑️</button>
             </div>
           </td>
         </tr>

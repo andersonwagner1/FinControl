@@ -12,8 +12,7 @@ import {
   ValorAgrupado,
 } from '../modelos/dashboard-financeiro';
 import {
-  agruparFluxoMensal,
-  LinhaTabelaMensal,
+  LinhaTabelaDashboard,
   MovimentacaoFinanceira,
   RelatorioFinanceiro,
 } from '../modelos/movimentacao-financeira';
@@ -47,6 +46,7 @@ const ID_CONTA_SANKEY = 1;
 export class ComponenteDashboardFinanceiro implements OnInit {
   private readonly servico = inject(ServicoDashboardFinanceiro);
   protected readonly linhas = signal<LinhaDashboardFinanceiro[]>([]);
+  protected readonly tabelaMensal = signal<LinhaTabelaDashboard[]>([]);
   protected readonly carregando = signal(false);
   protected readonly erro = signal<string | null>(null);
   protected readonly modoPeriodo = signal<ModoPeriodo>('mes');
@@ -54,7 +54,7 @@ export class ComponenteDashboardFinanceiro implements OnInit {
   protected readonly ano = signal(new Date().getFullYear());
   protected readonly dataInicio = signal(this.dataAtual());
   protected readonly dataFim = signal(this.dataAtual());
-  protected readonly conta = signal('');
+  protected readonly bancoContaId = signal(0);
   protected readonly categoria = signal('');
   protected readonly relatorio = signal('');
   protected readonly temaEscuro = signal(this.carregarTema());
@@ -85,20 +85,16 @@ export class ComponenteDashboardFinanceiro implements OnInit {
     return this.linhasDoPeriodo().filter((linha) => linha.idConta === ID_CONTA_SANKEY);
   });
   protected readonly linhasFiltradas = computed(() => {
-    const conta = this.conta();
+    const bancoContaId = this.bancoContaId();
     const categoria = this.categoria();
     const relatorio = this.relatorio();
     return this.linhasDoPeriodo().filter((linha) =>
-      (!conta || linha.bancoConta === conta)
+      (!bancoContaId || linha.bancoContaId === bancoContaId)
       && (!categoria || linha.dsCategoria === categoria)
       && (!relatorio || linha.icRelatorio === relatorio));
   });
   protected readonly movimentosSankey = computed(() => this.linhasContaSankeyDoPeriodo()
     .flatMap((linha) => this.converterMovimentacao(linha)));
-  protected readonly movimentosTabelaMensal = computed(() => this.linhasContaSankey()
-    .flatMap((linha) => this.converterMovimentacao(linha)));
-  protected readonly linhasTabelaMensal = computed<LinhaTabelaMensal[]>(() =>
-    agruparFluxoMensal(this.movimentosTabelaMensal()));
   protected readonly saldoAnteriorSankey = computed(() => {
     const inicio = this.modoPeriodo() === 'mes'
       ? `${this.ano()}-${String(this.mes()).padStart(2, '0')}-01`
@@ -124,7 +120,15 @@ export class ComponenteDashboardFinanceiro implements OnInit {
   });
   protected readonly indicadores = computed(() => calcularIndicadoresFinanceiros(this.linhasFiltradas()));
   protected readonly categorias = computed(() => this.unicos(this.linhas().map((linha) => linha.dsCategoria)));
-  protected readonly contas = computed(() => this.unicos(this.linhas().map((linha) => linha.bancoConta)));
+  protected readonly contas = computed(() => {
+    const contas = new Map<number, string>();
+    for (const linha of this.linhas()) {
+      if (linha.bancoContaId !== null) {
+        contas.set(linha.bancoContaId, linha.bancoConta);
+      }
+    }
+    return [...contas.entries()].map(([id, nome]) => ({ id, nome }));
+  });
   protected readonly relatorios = computed(() => this.unicos(this.linhas().map((linha) => linha.icRelatorio)));
   protected readonly dadosCategorias = computed(() => agregarPorCategoria(this.linhasFiltradas()));
   protected readonly segmentosRosca = computed(() => this.criarSegmentos(this.dadosCategorias()));
@@ -176,6 +180,28 @@ export class ComponenteDashboardFinanceiro implements OnInit {
         this.carregando.set(false);
       },
     });
+    this.carregarTabelaMensal(this.ano(), this.bancoContaId());
+  }
+
+  protected alterarAno(ano: number): void {
+    this.ano.set(ano);
+    this.atualizarFiltro();
+    this.carregarTabelaMensal(ano);
+  }
+
+  private carregarTabelaMensal(ano: number, bancoContaId = 0): void {
+    if (!Number.isInteger(ano) || ano < 1 || ano > 9999) {
+      this.tabelaMensal.set([]);
+      return;
+    }
+
+    this.servico.consultarTabela(ano, bancoContaId).subscribe({
+      next: (linhas) => this.tabelaMensal.set(linhas),
+      error: (erro: unknown) => {
+        console.error('Erro ao carregar a tabela financeira mensal:', erro);
+        this.tabelaMensal.set([]);
+      },
+    });
   }
 
   protected alterarModoPeriodo(modo: ModoPeriodo): void {
@@ -207,7 +233,7 @@ export class ComponenteDashboardFinanceiro implements OnInit {
   }
 
   protected limparFiltros(): void {
-    this.conta.set('');
+    this.bancoContaId.set(0);
     this.categoria.set('');
     this.relatorio.set('');
     this.mes.set(new Date().getMonth() + 1);
@@ -233,6 +259,12 @@ export class ComponenteDashboardFinanceiro implements OnInit {
 
   protected atualizarFiltro(): void {
     this.pagina.set(1);
+  }
+
+  protected alterarBancoConta(bancoContaId: number): void {
+    this.bancoContaId.set(Number(bancoContaId) || 0);
+    this.atualizarFiltro();
+    this.carregarTabelaMensal(this.ano(), this.bancoContaId());
   }
 
   private converterMovimentacao(linha: LinhaDashboardFinanceiro): MovimentacaoFinanceira[] {

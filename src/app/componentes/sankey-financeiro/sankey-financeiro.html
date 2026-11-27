@@ -28,26 +28,11 @@
         <h2 id="monthly-title">Fluxo financeiro mensal</h2>
         <p>Resumo contábil agrupado por mês e ano</p>
       </div>
-      <label class="year-filter" for="monthly-year-filter">
-        <span>Ano</span>
-        <input
-          id="monthly-year-filter"
-          type="number"
-          min="1"
-          max="9999"
-          step="1"
-          inputmode="numeric"
-          [value]="anoFiltro() ?? ''"
-          (input)="alterarAno($event)"
-          aria-describedby="monthly-year-hint"
-        />
-        <span id="monthly-year-hint" class="year-filter-hint">Apague o ano para ver todos</span>
-      </label>
     </header>
     <div class="monthly-table-scroll" role="region" aria-label="Tabela mensal, role horizontal para ver todas as colunas" tabindex="0">
       <table class="monthly-table">
         <thead>
-          <tr>
+          <tr >
             <th scope="col">Mês/Ano</th>
             <th scope="col">Saldo Anterior</th>
             <th scope="col">Crédito</th>
@@ -58,29 +43,65 @@
             <th scope="col">Total Débito</th>
             <th scope="col">Aplicação</th>
             <th scope="col">Resgate</th>
+            <th scope="col">Rendimento</th>
+            <th scope="col">Rendimento negativo</th>
+            <th scope="col">Total rendimento</th>
             <th scope="col">Saldo Final</th>
+            <th scope="col">Saldo final movimentacao</th>
           </tr>
         </thead>
         <tbody>
-          @for (linha of linhasMensaisFiltradas(); track linha.ano + '-' + linha.mes) {
-            <tr>
+          @for (linha of linhasMensaisFiltradas(); track linha.mes) {
+            <tr [class.linha-incorreta]="!linha.icCorreto">
               <th scope="row" class="month-name">{{ nomeCompetencia(linha) }}</th>
-              <td>{{ linha.saldoAnterior | currency:'BRL':'symbol':'1.2-2':'pt-BR' }}</td>
-              <td>{{ linha.credito | currency:'BRL':'symbol':'1.2-2':'pt-BR' }}</td>
-              <td>{{ linha.renda | currency:'BRL':'symbol':'1.2-2':'pt-BR' }}</td>
+              <td><button class="monthly-value-button" [disabled]="!podeAbrirDetalhe(linha.saldoAnterior)" (click)="abrirDetalhamento(linha, 'INICIAL', linha.saldoAnterior)">{{ linha.saldoAnterior | currency:'BRL':'symbol':'1.2-2':'pt-BR' }}</button></td>
+              <td><button class="monthly-value-button" [disabled]="!podeAbrirDetalhe(linha.credito)" (click)="abrirDetalhamento(linha, 'CREDITO', linha.credito)">{{ linha.credito | currency:'BRL':'symbol':'1.2-2':'pt-BR' }}</button></td>
+              <td><button class="monthly-value-button" [disabled]="!podeAbrirDetalhe(linha.renda)" (click)="abrirDetalhamento(linha, 'RENDA', linha.renda)">{{ linha.renda | currency:'BRL':'symbol':'1.2-2':'pt-BR' }}</button></td>
               <td class="total-cell">{{ linha.totalCredito | currency:'BRL':'symbol':'1.2-2':'pt-BR' }}</td>
-              <td>{{ linha.mensal | currency:'BRL':'symbol':'1.2-2':'pt-BR' }}</td>
-              <td>{{ linha.debito | currency:'BRL':'symbol':'1.2-2':'pt-BR' }}</td>
+              <td><button class="monthly-value-button" [disabled]="!podeAbrirDetalhe(linha.mensal)" (click)="abrirDetalhamento(linha, 'MENSAL', linha.mensal)">{{ linha.mensal | currency:'BRL':'symbol':'1.2-2':'pt-BR' }}</button></td>
+              <td><button class="monthly-value-button" [disabled]="!podeAbrirDetalhe(linha.debito)" (click)="abrirDetalhamento(linha, 'DEBITO', linha.debito)">{{ linha.debito | currency:'BRL':'symbol':'1.2-2':'pt-BR' }}</button></td>
               <td class="total-cell">{{ linha.totalDebito | currency:'BRL':'symbol':'1.2-2':'pt-BR' }}</td>
-              <td>{{ linha.aplicacao | currency:'BRL':'symbol':'1.2-2':'pt-BR' }}</td>
-              <td>{{ linha.resgate | currency:'BRL':'symbol':'1.2-2':'pt-BR' }}</td>
-              <td class="final-balance">{{ linha.saldoFinal | currency:'BRL':'symbol':'1.2-2':'pt-BR' }}</td>
+              <td><button class="monthly-value-button" [disabled]="!podeAbrirDetalhe(linha.aplicacao)" (click)="abrirDetalhamento(linha, 'APLICACAO', linha.aplicacao)">{{ linha.aplicacao | currency:'BRL':'symbol':'1.2-2':'pt-BR' }}</button></td>
+              <td><button class="monthly-value-button" [disabled]="!podeAbrirDetalhe(linha.resgate)" (click)="abrirDetalhamento(linha, 'RESGATE', linha.resgate)">{{ linha.resgate | currency:'BRL':'symbol':'1.2-2':'pt-BR' }}</button></td>
+              <td><button class="monthly-value-button" [disabled]="!podeAbrirDetalhe(linha.rendimento)" (click)="abrirDetalhamento(linha, 'RENDIMENTO', linha.rendimento)">{{ linha.rendimento | currency:'BRL':'symbol':'1.2-2':'pt-BR' }}</button></td>
+              <td><button class="monthly-value-button" [disabled]="!podeAbrirDetalhe(linha.rendimentoNegativo)" (click)="abrirDetalhamento(linha, 'RENDIMENTO_NEGATIVO', linha.rendimentoNegativo)">{{ linha.rendimentoNegativo | currency:'BRL':'symbol':'1.2-2':'pt-BR' }}</button></td>
+              <td class="total-cell">{{ linha.totalRendimento | currency:'BRL':'symbol':'1.2-2':'pt-BR' }}</td>
+              <td class="final-balance"><button class="monthly-value-button" [disabled]="!podeAbrirDetalhe(linha.saldoFinal)" (click)="abrirDetalhamento(linha, 'FINAL', linha.saldoFinal)">{{ linha.saldoFinal | currency:'BRL':'symbol':'1.2-2':'pt-BR' }}</button></td>
+              <td class="final-balance">{{ linha.saldoFinalMovimentacao | currency:'BRL':'symbol':'1.2-2':'pt-BR' }}</td>
             </tr>
           } @empty {
-            <tr><td class="monthly-empty" colspan="11">Não há movimentações mensais para esta conta.</td></tr>
+            <tr><td class="monthly-empty" colspan="15">Não há movimentações mensais para esta conta.</td></tr>
           }
         </tbody>
       </table>
     </div>
   </section>
+
+  @if (modalAberto()) {
+    <div class="detail-modal-backdrop" (click)="fecharDetalhamento()">
+      <section class="detail-modal" role="dialog" aria-modal="true" aria-labelledby="detail-title" (click)="$event.stopPropagation()">
+        <header class="detail-modal-header">
+          <h3 id="detail-title">{{ tituloDetalhe() }}</h3>
+          <button type="button" class="detail-modal-close" aria-label="Fechar detalhamento" (click)="fecharDetalhamento()">×</button>
+        </header>
+        <div class="detail-modal-content">
+          @if (carregandoDetalhe()) {
+            <p>Carregando detalhamento...</p>
+          } @else if (erroDetalhe()) {
+            <p class="detail-modal-error">Não foi possível carregar o detalhamento.</p>
+          } @else if (detalhe().length === 0) {
+            <p>Nenhum lançamento encontrado.</p>
+          } @else {
+            <table class="detail-table">
+              <thead><tr><th>Banco / conta</th><th>Tipo</th><th>Valor</th></tr></thead>
+              <tbody>@for (item of detalhe(); track $index) {
+                <tr><td>{{ item.bancoConta }}</td><td>{{ item.dsTipoMovimentacao }}</td><td>{{ item.valor | currency:'BRL':'symbol':'1.2-2':'pt-BR' }}</td></tr>
+              }</tbody>
+              <tfoot><tr><th colspan="2">Total</th><th>{{ totalDetalhe() | currency:'BRL':'symbol':'1.2-2':'pt-BR' }}</th></tr></tfoot>
+            </table>
+          }
+        </div>
+      </section>
+    </div>
+  }
 </section>

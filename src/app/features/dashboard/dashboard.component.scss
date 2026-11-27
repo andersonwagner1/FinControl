@@ -10,6 +10,23 @@
 .period-filters label { display: flex; flex-direction: column; gap: 0.25rem; color: var(--text-muted); font-size: 0.68rem; }
 .period-filters input { min-height: 32px; border: 1px solid var(--border); border-radius: 6px; padding: 0.3rem 0.45rem; background: rgba(255,255,255,0.04); color: var(--text-primary); font: inherit; color-scheme: dark; }
 
+.report-account-filter { display: flex; flex-direction: column; gap: 0.25rem; color: var(--text-muted); font-size: 0.68rem; }
+.report-account-filter select { min-height: 32px; border: 1px solid var(--border); border-radius: 6px; padding: 0.3rem 0.45rem; background: rgba(255,255,255,0.04); color: var(--text-primary); font: inherit; color-scheme: dark; }
+.report-value-button { border: 0; padding: 0; background: transparent; color: inherit; font: inherit; cursor: pointer; text-decoration: underline; text-decoration-color: rgba(99, 102, 241, 0.55); text-underline-offset: 3px; }
+.report-value-button:hover:not(:disabled), .report-value-button:focus-visible:not(:disabled) { color: #818cf8; }
+.report-value-button:disabled { cursor: default; text-decoration: none; }
+
+.detail-modal-backdrop { position: fixed; inset: 0; z-index: 1000; display: flex; align-items: center; justify-content: center; padding: 1rem; background: rgba(0, 0, 0, 0.7); }
+.detail-modal { width: min(760px, 100%); max-height: min(680px, 90vh); overflow: auto; border: 1px solid var(--border); border-radius: 12px; background: #171a2b; color: var(--text-primary); box-shadow: 0 20px 70px rgba(0, 0, 0, 0.45); }
+.detail-modal-header { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 1rem 1.2rem; border-bottom: 1px solid var(--border); }
+.detail-modal-header h3 { margin: 0; font-size: 1rem; }
+.detail-modal-close { border: 0; background: transparent; color: var(--text-secondary); font-size: 1.5rem; cursor: pointer; }
+.detail-modal-content { padding: 1.2rem; }
+.detail-modal-error { color: #fb7185; }
+.detail-table { width: 100%; border-collapse: collapse; }
+.detail-table th, .detail-table td { padding: 0.65rem; border-bottom: 1px solid var(--border); text-align: left; }
+.detail-table th:last-child, .detail-table td:last-child { text-align: right; }
+
 .charts-row {
   display: grid;
   grid-template-columns: 320px 1fr;
@@ -179,3 +196,4 @@
   .period-filters label { flex: 1; }
   .period-filters input { width: 100%; box-sizing: border-box; }
 }
+

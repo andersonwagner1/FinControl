@@ -171,6 +171,68 @@
   text-align: center;
 }
 
+.monthly-value-button {
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  text-decoration: underline;
+  text-decoration-color: var(--green, #16836a);
+  text-underline-offset: 3px;
+}
+
+.monthly-value-button:disabled {
+  cursor: default;
+  text-decoration: none;
+}
+
+.monthly-value-button:hover:not(:disabled),
+.monthly-value-button:focus-visible:not(:disabled) {
+  color: var(--green, #16836a);
+}
+
+.detail-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgb(0 0 0 / 60%);
+}
+
+.detail-modal {
+  width: min(720px, 100%);
+  max-height: 90vh;
+  overflow: auto;
+  border: 1px solid var(--line, #e8edf0);
+  border-radius: 10px;
+  background: var(--surface, #fff);
+  color: var(--text, #26343e);
+  box-shadow: 0 20px 60px rgb(0 0 0 / 25%);
+}
+
+.detail-modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--line, #e8edf0);
+}
+
+.detail-modal-header h3 { margin: 0; font-size: 14px; }
+.detail-modal-close { border: 0; background: transparent; color: inherit; font-size: 24px; cursor: pointer; }
+.detail-modal-content { padding: 16px; }
+.detail-modal-error { color: #c62828; }
+.detail-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+.detail-table th, .detail-table td { padding: 9px; border-bottom: 1px solid var(--line, #e8edf0); text-align: left; }
+.detail-table th:last-child, .detail-table td:last-child { text-align: right; }
+.detail-table tfoot th { color: var(--text, #26343e); font-weight: 750; }
+
 @media (max-width: 600px) {
   .sankey-card {
     padding: 14px 10px;
@@ -183,4 +245,14 @@
   .monthly-heading {
     flex-direction: column;
   }
+
+
+}
+
+
+.linha-incorreta,
+.linha-incorreta th,
+.linha-incorreta td,
+.linha-incorreta .report-total {
+  color: #d32f2f; 
 }

@@ -61,6 +61,13 @@ export class LancamentoService {
     );
   }
 
+  fecharOuAbrirMes(bancoContaId: number, competenciaId: number): Observable<unknown> {
+    return this.http.put<unknown>(
+      `${this.apiBaseUrl}/movimentacoes-finais/fechamento`,
+      { bancoContaId, competenciaId },
+    );
+  }
+
   buscarPagina(dataInicio: string, dataFim: string, page = 0, size = 50, contaId?: number): Observable<Lancamento[]> {
     if (!dataInicio || !dataFim) {
       throw new Error('dataInicio e dataFim são obrigatórios para consultar lançamentos.');

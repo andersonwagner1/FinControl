@@ -40,7 +40,7 @@
         </label>
         <label class="filter-field">
           <span>Ano</span>
-          <input type="number" min="1900" max="9999" [ngModel]="ano()" (ngModelChange)="ano.set(+$event); atualizarFiltro()" />
+          <input type="number" min="1900" max="9999" [ngModel]="ano()" (ngModelChange)="alterarAno(+$event)" />
         </label>
       } @else {
         <label class="filter-field">
@@ -54,9 +54,9 @@
       }
       <label class="filter-field">
         <span>Banco / conta</span>
-        <select [ngModel]="conta()" (ngModelChange)="conta.set($event); atualizarFiltro()">
-          <option value="">Todas as contas</option>
-          @for (item of contas(); track item) { <option [value]="item">{{ item }}</option> }
+        <select [ngModel]="bancoContaId()" (ngModelChange)="alterarBancoConta(+$event)">
+          <option [ngValue]="0">Todas as contas</option>
+          @for (item of contas(); track item.id) { <option [ngValue]="item.id">{{ item.nome }}</option> }
         </select>
       </label>
       <label class="filter-field">
@@ -200,7 +200,8 @@
     <app-sankey-financeiro
       class="sankey-dashboard-panel"
       [movimentacoes]="movimentosSankey()"
-      [linhasMensais]="linhasTabelaMensal()"
+      [linhasMensais]="tabelaMensal()"
+      [ano]="ano()"
       [saldoAnterior]="saldoAnteriorSankey()"
       [temaEscuro]="temaEscuro()"
     />

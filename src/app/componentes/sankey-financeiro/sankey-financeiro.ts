@@ -1,12 +1,15 @@
 import { CurrencyPipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
 import type { EChartsOption } from 'echarts';
 import { NgxEchartsModule } from 'ngx-echarts';
 import {
-  LinhaTabelaMensal,
+  LinhaTabelaDashboard,
   montarFluxoSankey,
   MovimentacaoFinanceira,
 } from '../../modelos/movimentacao-financeira';
+import { DetalheTabelaDashboard, ServicoDashboardFinanceiro } from '../../servicos/dashboard-financeiro';
+
+type TipoDetalhamento = 'INICIAL' | 'CREDITO' | 'RENDA' | 'MENSAL' | 'DEBITO' | 'APLICACAO' | 'RESGATE' | 'RENDIMENTO' | 'RENDIMENTO_NEGATIVO' | 'FINAL';
 
 @Component({
   selector: 'app-sankey-financeiro',
@@ -16,17 +19,19 @@ import {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ComponenteSankeyFinanceiro {
+  private readonly servico = inject(ServicoDashboardFinanceiro);
   readonly movimentacoes = input<readonly MovimentacaoFinanceira[]>([]);
-  readonly linhasMensais = input<readonly LinhaTabelaMensal[]>([]);
+  readonly linhasMensais = input<readonly LinhaTabelaDashboard[]>([]);
+  readonly ano = input(new Date().getFullYear());
   readonly saldoAnterior = input(0);
   readonly temaEscuro = input(false);
-  protected readonly anoFiltro = signal<number | null>(new Date().getFullYear());
-
+  protected readonly modalAberto = signal(false);
+  protected readonly carregandoDetalhe = signal(false);
+  protected readonly erroDetalhe = signal(false);
+  protected readonly detalhe = signal<DetalheTabelaDashboard[]>([]);
+  protected readonly tituloDetalhe = signal('');
   protected readonly fluxo = computed(() => montarFluxoSankey(this.movimentacoes(), this.saldoAnterior()));
-  protected readonly linhasMensaisFiltradas = computed(() => {
-    const ano = this.anoFiltro();
-    return this.linhasMensais().filter((linha) => ano === null || linha.ano === ano);
-  });
+  protected readonly linhasMensaisFiltradas = computed(() => this.linhasMensais());
   protected readonly opcoes = computed<EChartsOption>(() => {
     const fluxo = this.fluxo();
     const moeda = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
@@ -90,27 +95,61 @@ export class ComponenteSankeyFinanceiro {
 
   protected readonly valorDoDeficit = computed(() => this.fluxo().deficit);
 
-  protected alterarAno(evento: Event): void {
-    const campo = evento.currentTarget;
-    if (!(campo instanceof HTMLInputElement)) {
-      return;
-    }
-
-    const valor = campo.value.trim();
-    if (!valor) {
-      this.anoFiltro.set(null);
-      return;
-    }
-
-    const ano = Number(valor);
-    if (Number.isInteger(ano) && ano >= 1 && ano <= 9999) {
-      this.anoFiltro.set(ano);
-    }
+  protected nomeCompetencia(linha: LinhaTabelaDashboard): string {
+    return linha.mes;
   }
 
-  protected nomeCompetencia(linha: LinhaTabelaMensal): string {
-    return new Intl.DateTimeFormat('pt-BR', { month: 'long', year: 'numeric' }).format(
-      new Date(linha.ano, linha.mes - 1, 1, 12),
-    );
+  protected podeAbrirDetalhe(valor: number | null | undefined): boolean {
+    return valor !== null && valor !== undefined && Number.isFinite(Number(valor)) && Number(valor) !== 0;
+  }
+
+  protected abrirDetalhamento(linha: LinhaTabelaDashboard, tipo: TipoDetalhamento, valor: number | null | undefined): void {
+    if (!this.podeAbrirDetalhe(valor)) return;
+
+    const mes = this.numeroMes(linha.mes);
+    if (!mes) return;
+
+    this.tituloDetalhe.set(`${this.rotulo(tipo)} · ${linha.mes} ${this.ano()}`);
+    this.modalAberto.set(true);
+    this.carregandoDetalhe.set(true);
+    this.erroDetalhe.set(false);
+    this.detalhe.set([]);
+
+    this.servico.consultarDetalhamento(this.ano(), mes, tipo).subscribe({
+      next: (detalhe) => {
+        this.detalhe.set(detalhe);
+        this.carregandoDetalhe.set(false);
+      },
+      error: () => {
+        this.erroDetalhe.set(true);
+        this.carregandoDetalhe.set(false);
+      },
+    });
+  }
+
+  protected fecharDetalhamento(): void {
+    this.modalAberto.set(false);
+  }
+
+  protected totalDetalhe(): number {
+    return this.detalhe().reduce((total, item) => total + (Number(item.valor) || 0), 0);
+  }
+
+  private numeroMes(mes: string): number {
+    const numero = Number(mes);
+    if (Number.isInteger(numero) && numero >= 1 && numero <= 12) return numero;
+    const nomes = ['janeiro', 'fevereiro', 'marÃ§o', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+    const indice = nomes.indexOf(mes.trim().toLocaleLowerCase('pt-BR'));
+    return indice >= 0 ? indice + 1 : 0;
+  }
+
+  private rotulo(tipo: TipoDetalhamento): string {
+    const rotulos: Record<TipoDetalhamento, string> = {
+      INICIAL: 'Saldo anterior',
+      CREDITO: 'CrÃ©dito', RENDA: 'Renda', MENSAL: 'Mensal', DEBITO: 'DÃ©bito',
+      APLICACAO: 'AplicaÃ§Ã£o', RESGATE: 'Resgate', RENDIMENTO: 'Rendimento',
+      RENDIMENTO_NEGATIVO: 'Rendimento negativo', FINAL: 'Saldo final',
+    };
+    return rotulos[tipo];
   }
 }

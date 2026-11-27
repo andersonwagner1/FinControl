@@ -8,7 +8,7 @@
     class="primary-button"
     type="button"
     (click)="abrirModalNovoLancamento()"
-    [disabled]="!competenciaSelecionada() || !bancoContaSelecionadaId() || carregandoBancosContas() || carregandoTiposMovimentacao() || !!erroCompetencias() || !!erroTiposMovimentacao()"
+    [disabled]="!bancoContaSelecionadaId() || carregandoBancosContas() || carregandoTiposMovimentacao() || !!erroTiposMovimentacao()"
   >
     <span aria-hidden="true">＋</span> Novo lançamento
   </button>
@@ -103,10 +103,16 @@
     <form #formularioLancamento="ngForm" (ngSubmit)="salvarLancamento()">
       <div class="modal-account">
         <div><span>Banco / conta</span><strong>{{ bancoContaSelecionada()?.nomeBanco }} — {{ bancoContaSelecionada()?.nomeConta }}</strong></div>
-        <div><span>Competência</span><strong>{{ lancamentoEditando() ? competenciasPorId().get(lancamentoEditando()?.competenciaId ?? -1)?.dsMesAno : competenciaSelecionada()?.dsMesAno || 'Indisponível' }}</strong></div>
       </div>
 
       <div class="modal-form-grid">
+        <label class="modal-field modal-full-width">
+          <span>Mês - Ano <i>*</i></span>
+          <input type="month" name="competenciaLancamento" [(ngModel)]="competenciaLancamento" required />
+          @if (competenciaLancamentoInvalida()) {
+            <small class="modal-field-error">Não existe competência cadastrada para o mês e ano informado.</small>
+          }
+        </label>
         <label class="modal-field modal-full-width">
           <span>Tipo de movimentação <i>*</i></span>
           <select
@@ -153,7 +159,7 @@
         <span><i>*</i> Campos obrigatórios</span>
         <div>
           <button class="modal-cancel" type="button" (click)="fecharModalNovoLancamento()" [disabled]="salvandoLancamento()">Cancelar</button>
-          <button class="modal-save" type="submit" [disabled]="formularioLancamento.invalid || salvandoLancamento() || !tipoMovimentacaoSelecionadoId() || (!lancamentoEditando() && (!bancoContaSelecionadaId() || !competenciaSelecionada()))">
+          <button class="modal-save" type="submit" [disabled]="formularioLancamento.invalid || salvandoLancamento() || !tipoMovimentacaoSelecionadoId() || !competenciaLancamentoValida() || (!bancoContaSelecionadaId() && !lancamentoEditando())">
             @if (salvandoLancamento()) {
               Salvando...
             } @else {

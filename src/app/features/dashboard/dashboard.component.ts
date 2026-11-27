@@ -8,7 +8,7 @@ import { Conta, TIPOS_CONTA } from '../../core/models/conta.model';
 import { Lancamento } from '../../core/models/lancamento.model';
 import { LancamentoCartao } from '../../core/models/lancamento-cartao.model';
 import { DashboardCart } from '../../core/models/dashboard-cart.model';
-import { DashboardService, RelatorioMensal } from '../../core/services/dashboard.service';
+import { DashboardService, DetalheRelatorio, RelatorioMensal } from '../../core/services/dashboard.service';
 import { LancamentoCartaoService } from '../../core/services/lancamento-cartao.service';
 import { Chart, ChartConfiguration, registerables } from 'chart.js';
 import * as echarts from 'echarts';
@@ -29,6 +29,8 @@ interface SankeyFluxo {
   valor: number;
   tipo: 'entrada' | 'saida' | 'transferencia';
 }
+
+type TipoDetalhamento = 'CREDITO' | 'RENDA' | 'MENSAL' | 'DEBITO' | 'APLICACAO' | 'RESGATE' | 'RENDIMENTO' | 'RENDIMENTO_NEGATIVO';
 
 @Component({
   selector: 'app-dashboard',
@@ -79,9 +81,15 @@ export class DashboardComponent implements OnInit, AfterViewInit, OnDestroy {
   carregandoFluxoMensal = false;
   erroFluxoMensal = false;
   anoRelatorio = new Date().getFullYear();
+  bancoContaId = 0;
   relatorioMensal: RelatorioMensal[] = [];
   carregandoRelatorio = false;
   erroRelatorio = false;
+  modalDetalheAberto = false;
+  carregandoDetalhe = false;
+  erroDetalhe = false;
+  detalheRelatorio: DetalheRelatorio[] = [];
+  tituloDetalhe = '';
   private dashboardCartLoaded = false;
   dashboardCart: DashboardCart = {
     patrimonioTotal: 0,
@@ -198,22 +206,81 @@ export class DashboardComponent implements OnInit, AfterViewInit, OnDestroy {
           .slice(0, 8);
       })
     );
-    console.log("estou atualizarPeriodoSankey");
     this.atualizarPeriodoSankey();
-    console.log("estou carregarFluxoMensal");
     this.carregarFluxoMensal();
-    console.log("estou carregarRelatorio");
     this.carregarRelatorio();
+  }
+
+  alterarBancoConta(bancoContaId: number): void {
+     console.log(this.bancoContaId);
+    this.bancoContaId = Number(bancoContaId) || 0;
+    this.carregarRelatorio();
+  }
+
+  podeAbrirDetalhe(valor: number | null | undefined): boolean {
+    return valor !== null && valor !== undefined && Number.isFinite(Number(valor)) && Number(valor) !== 0;
+  }
+
+  abrirDetalhamento(linha: RelatorioMensal, icRelatorio: TipoDetalhamento, valor: number | null | undefined): void {
+    if (!this.podeAbrirDetalhe(valor)) return;
+
+    const mes = this.obterNumeroMes(linha.mes);
+    if (!mes) return;
+
+    this.tituloDetalhe = `${this.obterRotuloDetalhe(icRelatorio)} · ${linha.mes} ${this.anoRelatorio}`;
+    this.modalDetalheAberto = true;
+    this.carregandoDetalhe = true;
+    this.erroDetalhe = false;
+    this.detalheRelatorio = [];
+
+    this.subs.add(this.dashboardService.getDetalhamento(this.anoRelatorio, mes, icRelatorio).subscribe({
+      next: detalhe => {
+        this.detalheRelatorio = detalhe;
+        this.carregandoDetalhe = false;
+      },
+      error: () => {
+        this.erroDetalhe = true;
+        this.carregandoDetalhe = false;
+      }
+    }));
+  }
+
+  fecharDetalhamento(): void {
+    this.modalDetalheAberto = false;
+  }
+
+  totalDetalheRelatorio(): number {
+    return this.detalheRelatorio.reduce((total, detalhe) => total + (Number(detalhe.valor) || 0), 0);
+  }
+
+  private obterNumeroMes(mes: string): number {
+    const numero = Number(mes);
+    if (Number.isInteger(numero) && numero >= 1 && numero <= 12) return numero;
+
+    const meses = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+    const indice = meses.indexOf(String(mes).trim().toLocaleLowerCase('pt-BR'));
+    return indice >= 0 ? indice + 1 : 0;
+  }
+
+  private obterRotuloDetalhe(icRelatorio: TipoDetalhamento): string {
+    const rotulos: Record<TipoDetalhamento, string> = {
+      CREDITO: 'Crédito', RENDA: 'Renda', MENSAL: 'Mensal', DEBITO: 'Débito',
+      APLICACAO: 'Aplicação', RESGATE: 'Resgate', RENDIMENTO: 'Rendimento',
+      RENDIMENTO_NEGATIVO: 'Rendimento negativo'
+    };
+    return rotulos[icRelatorio];
   }
 
   private carregarRelatorio(): void {
     this.carregandoRelatorio = true;
     this.erroRelatorio = false;
 
-    this.subs.add(this.dashboardService.getRelatorio(this.anoRelatorio).subscribe({
+    console.log(this.bancoContaId);
+
+    this.subs.add(this.dashboardService.getRelatorio(this.anoRelatorio, this.bancoContaId).subscribe({
       next: relatorio => {
 
-        console.log(relatorio)
+        
         this.relatorioMensal = relatorio;
         this.carregandoRelatorio = false;
       },
@@ -956,6 +1023,11 @@ export class DashboardComponent implements OnInit, AfterViewInit, OnDestroy {
     if (!conta) return '';
     const banco = this.bancos.find(b => b.id === conta.bancoId);
     return banco ? banco.nome : '';
+  }
+
+  getBancoContaNome(conta: Conta): string {
+    const banco = this.bancos.find(b => b.id === conta.bancoId);
+    return `${banco?.nome ?? 'Banco'} / ${conta.descricao}`;
   }
 
   ngOnDestroy(): void {

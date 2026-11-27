@@ -30,6 +30,25 @@ export interface LinhaTabelaMensal {
   saldoFinal: number;
 }
 
+export interface LinhaTabelaDashboard {
+  mes: string;
+  saldoAnterior: number;
+  credito: number;
+  renda: number;
+  totalCredito: number;
+  mensal: number;
+  debito: number;
+  totalDebito: number;
+  aplicacao: number;
+  resgate: number;
+  rendimento: number;
+  rendimentoNegativo: number;
+  totalRendimento: number;
+  saldoFinal: number;
+  saldoFinalMovimentacao: number;
+  icCorreto : boolean;
+}
+
 export interface SankeyNo {
   name: string;
   label: string;

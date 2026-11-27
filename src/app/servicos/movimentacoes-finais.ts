@@ -11,6 +11,11 @@ interface SaldoFinalDto {
   saldoFinal: number;
 }
 
+export interface BasAbraFechaBancoConta {
+  bancoContaId: number;
+  competenciaId: number;
+}
+
 @Injectable({ providedIn: 'root' })
 export class ServicoMovimentacoesFinais {
   private readonly http = inject(HttpClient);
@@ -82,6 +87,15 @@ export class ServicoMovimentacoesFinais {
         }),
         catchError((erro: unknown) => this.tratarErro(erro)),
       );
+  }
+
+  fecharOuAbrirMes(bancoContaId: number, competenciaId: number): Observable<unknown> {
+    const dto: BasAbraFechaBancoConta = {
+      bancoContaId : Number(bancoContaId),
+      competenciaId: Number(competenciaId),
+    };
+    
+    return this.http.put<unknown>(`${this.enderecoApi}/movimentacoes-finais/fechamento`, dto);
   }
 
   private ehRetornoApi(resposta: RetornoApi<unknown> | unknown): resposta is RetornoApi<unknown> {

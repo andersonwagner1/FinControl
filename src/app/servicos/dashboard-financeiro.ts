@@ -3,6 +3,7 @@ import { inject, Injectable } from '@angular/core';
 import { catchError, forkJoin, map, Observable, throwError } from 'rxjs';
 import { RetornoApi } from '../modelos/banco-conta-disponivel';
 import { LinhaDashboardFinanceiro } from '../modelos/dashboard-financeiro';
+import { LinhaTabelaDashboard } from '../modelos/movimentacao-financeira';
 
 interface MovimentoApi {
   id: number;
@@ -60,6 +61,12 @@ interface CompetenciaApi {
   nrMes: number;
 }
 
+export interface DetalheTabelaDashboard {
+  bancoConta: string;
+  valor: number;
+  dsTipoMovimentacao: string;
+}
+
 @Injectable({ providedIn: 'root' })
 export class ServicoDashboardFinanceiro {
   private readonly http = inject(HttpClient);
@@ -105,6 +112,7 @@ export class ServicoDashboardFinanceiro {
               id: movimento.id,
               idConta: vinculo?.contaId ?? null,
               idBanco: vinculo?.bancoId ?? null,
+              bancoContaId: movimento.bancoContaId,
               bancoConta: vinculo
                 ? `${bancosPorId.get(vinculo.bancoId ?? -1) ?? 'Banco'} / ${contasPorId.get(vinculo.contaId ?? -1) ?? 'Conta'}`
                 : 'Não identificado',
@@ -128,6 +136,32 @@ export class ServicoDashboardFinanceiro {
           });
       }),
       catchError((erro: unknown) => this.tratarErroHttp(erro)),
+    );
+  }
+
+  consultarTabela(ano: number, bancoContaId = 0): Observable<LinhaTabelaDashboard[]> {
+    return this.http.get<RetornoApi<LinhaTabelaDashboard[]>>(
+      `${this.enderecoApi}/dashboard/tabela/${ano}/${bancoContaId}`,
+    ).pipe(
+      map((resposta) => {
+        if (!resposta.sucesso || !Array.isArray(resposta.valor)) {
+          throw new Error(resposta.mensagem || 'A API retornou uma tabela mensal inválida.');
+        }
+        return resposta.valor;
+      }),
+    );
+  }
+
+  consultarDetalhamento(ano: number, mes: number, icRelatorio: string): Observable<DetalheTabelaDashboard[]> {
+    return this.http.get<RetornoApi<DetalheTabelaDashboard[]>>(
+      `${this.enderecoApi}/dashboard/tabela-detalhe/${ano}/${mes}/${icRelatorio}`,
+    ).pipe(
+      map((resposta) => {
+        if (!resposta.sucesso || !Array.isArray(resposta.valor)) {
+          throw new Error(resposta.mensagem || 'A API retornou um detalhamento invÃ¡lido.');
+        }
+        return resposta.valor;
+      }),
     );
   }
 

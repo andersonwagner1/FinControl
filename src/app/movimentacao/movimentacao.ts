@@ -16,6 +16,7 @@ import { ServicoLancamentosMovimentacao } from '../servicos/lancamentos-moviment
 import { ServicoTiposMovimentacao } from '../servicos/tipos-movimentacao';
 import { ServicoTransferencias } from '../servicos/transferencias';
 import { ServicoInvestimentos } from '../servicos/investimentos';
+import { ServicoCompetencias } from '../servicos/competencias';
 
 @Component({
   selector: 'app-movimentacao',
@@ -32,6 +33,7 @@ export class ComponentePainel implements OnInit, OnDestroy {
   private readonly servicoTiposMovimentacao = inject(ServicoTiposMovimentacao);
   private readonly servicoTransferencias = inject(ServicoTransferencias);
   private readonly servicoInvestimentos = inject(ServicoInvestimentos);
+  private readonly servicoCompetencias = inject(ServicoCompetencias);
   private requisicaoBancosContas?: Subscription;
   private requisicaoMovimentacoes?: Subscription;
   private requisicaoResumo?: Subscription;
@@ -45,6 +47,7 @@ export class ComponentePainel implements OnInit, OnDestroy {
   private periodoCarregado?: string;
   private readonly modalNovoLancamento = viewChild.required<ElementRef<HTMLDialogElement>>('modalNovoLancamento');
   private readonly modalConfirmacaoExclusao = viewChild.required<ElementRef<HTMLDialogElement>>('modalConfirmacaoExclusao');
+  private readonly modalConfirmacaoFechamento = viewChild.required<ElementRef<HTMLDialogElement>>('modalConfirmacaoFechamento');
   private readonly modalAjusteSaldo = viewChild.required<ElementRef<HTMLDialogElement>>('modalAjusteSaldo');
 
   protected readonly movimentacoesConsulta = signal<MovimentacaoConsulta[]>([]);
@@ -62,6 +65,11 @@ export class ComponentePainel implements OnInit, OnDestroy {
   protected readonly resumo = signal<ResumoMovimentacaoFinal | null>(null);
   protected readonly carregandoResumo = signal(false);
   protected readonly erroResumo = signal<string | null>(null);
+  protected readonly competenciaSelecionadaId = signal<number | null>(null);
+  protected readonly carregandoCompetenciaId = signal(false);
+  protected readonly competenciaFechada = signal(false);
+  protected readonly fechandoCompetencia = signal(false);
+  protected readonly acaoFechamentoAbrir = signal(false);
   protected readonly tiposMovimentacao = signal<TipoMovimentacaoAtiva[]>([]);
   protected readonly carregandoTiposMovimentacao = signal(false);
   protected readonly erroTiposMovimentacao = signal<string | null>(null);
@@ -259,7 +267,7 @@ export class ComponentePainel implements OnInit, OnDestroy {
   }
 
   protected abrirModalNovoLancamento(): void {
-    if (!this.bancoContaSelecionada() || this.carregandoBancosContas()) {
+    if (!this.bancoContaSelecionada() || this.carregandoBancosContas() || this.competenciaFechada()) {
       return;
     }
 
@@ -280,6 +288,7 @@ export class ComponentePainel implements OnInit, OnDestroy {
   }
 
   protected abrirEdicaoMovimentacao(id: number): void {
+    if (this.competenciaFechada()) return;
     const movimentacao = this.movimentacoesConsulta().find((item) => item.id === id);
     if (!movimentacao || movimentacao.vinculadoId !== null) {
       return;
@@ -295,6 +304,7 @@ export class ComponentePainel implements OnInit, OnDestroy {
   }
 
   protected abrirConfirmacaoExclusao(id: number): void {
+    if (this.competenciaFechada()) return;
     const movimentacao = this.movimentacoesConsulta().find((item) => item.id === id);
     if (!movimentacao || movimentacao.vinculadoId !== null) {
       return;
@@ -398,7 +408,7 @@ export class ComponentePainel implements OnInit, OnDestroy {
 
   protected atualizarSaldo(): void {
     const bancoContaId = this.bancoContaSelecionada()?.bancoContaId;
-    if (bancoContaId === undefined || this.atualizandoSaldo()) {
+    if (bancoContaId === undefined || this.atualizandoSaldo() || this.competenciaFechada()) {
       return;
     }
 
@@ -421,8 +431,42 @@ export class ComponentePainel implements OnInit, OnDestroy {
       });
   }
 
+  protected fecharOuAbrirMes(): void {
+    const bancoContaId = this.bancoContaSelecionada()?.bancoContaId;
+    const competenciaId = this.competenciaSelecionadaId();
+    if (bancoContaId === undefined || competenciaId === null || this.carregandoCompetenciaId() || this.fechandoCompetencia()) return;
+
+    this.acaoFechamentoAbrir.set(this.competenciaFechada());
+    this.modalConfirmacaoFechamento().nativeElement.showModal();
+  }
+
+  protected fecharModalConfirmacaoFechamento(): void {
+    if (this.fechandoCompetencia()) return;
+    this.modalConfirmacaoFechamento().nativeElement.close();
+  }
+
+  protected confirmarFechamentoMes(): void {
+    const bancoContaId = this.bancoContaSelecionada()?.bancoContaId;
+    const competenciaId = this.competenciaSelecionadaId();
+    if (bancoContaId === undefined || competenciaId === null || this.carregandoCompetenciaId() || this.fechandoCompetencia()) return;
+
+    this.modalConfirmacaoFechamento().nativeElement.close();
+    this.fechandoCompetencia.set(true);
+    this.servicoMovimentacoesFinais.fecharOuAbrirMes(bancoContaId, competenciaId).subscribe({
+      next: () => {
+        this.fechandoCompetencia.set(false);
+        this.consultarResumo();
+        this.consultarMovimentacoes();
+      },
+      error: (erro: unknown) => {
+        this.fechandoCompetencia.set(false);
+        this.erroResumo.set(erro instanceof Error ? erro.message : 'Não foi possível alterar o fechamento da competência.');
+      },
+    });
+  }
+
   protected abrirModalAjusteSaldo(): void {
-    if (!this.bancoContaSelecionada() || this.carregandoBancosContas() || this.ajustandoSaldo()) {
+    if (!this.bancoContaSelecionada() || this.carregandoBancosContas() || this.ajustandoSaldo() || this.competenciaFechada()) {
       return;
     }
     this.saldoFinalInformado = this.resumo()?.vlSaldoFinal ?? null;
@@ -439,7 +483,7 @@ export class ComponentePainel implements OnInit, OnDestroy {
   protected salvarAjusteSaldo(): void {
     const bancoContaId = this.bancoContaSelecionada()?.bancoContaId;
     const saldoFinal = this.saldoFinalInformado;
-    if (bancoContaId === undefined || saldoFinal === null || !Number.isFinite(saldoFinal) || this.ajustandoSaldo()) return;
+    if (bancoContaId === undefined || this.competenciaFechada() || saldoFinal === null || !Number.isFinite(saldoFinal) || this.ajustandoSaldo()) return;
     this.requisicaoAjusteSaldo?.unsubscribe();
     this.erroAjusteSaldo.set(null);
     this.ajustandoSaldo.set(true);
@@ -465,6 +509,10 @@ export class ComponentePainel implements OnInit, OnDestroy {
   }
 
   protected salvarNovoLancamento(): void {
+    if (this.competenciaFechada()) {
+      this.erroSalvamentoNovoLancamento.set('A competência selecionada está fechada. Apenas consultas estão disponíveis.');
+      return;
+    }
     const tipoSelecionado = this.tipoMovimentacaoSelecionado();
     const observacao = this.observacaoNovoLancamento.trim();
     const valor = this.valorNovoLancamento;
@@ -620,12 +668,17 @@ export class ComponentePainel implements OnInit, OnDestroy {
     if (bancoId === null || contaId === null) {
       this.requisicaoResumo?.unsubscribe();
       this.resumo.set(null);
+      this.competenciaSelecionadaId.set(null);
+      this.carregandoCompetenciaId.set(false);
+      this.competenciaFechada.set(false);
       this.erroResumo.set(null);
       this.carregandoResumo.set(false);
       return;
     }
 
     this.requisicaoResumo?.unsubscribe();
+    this.competenciaSelecionadaId.set(null);
+    this.carregandoCompetenciaId.set(true);
     this.resumo.set(null);
     this.erroResumo.set(null);
     this.carregandoResumo.set(true);
@@ -634,14 +687,37 @@ export class ComponentePainel implements OnInit, OnDestroy {
       .consultar(this.anoSelecionado(), this.mesSelecionado(), bancoId, contaId)
       .subscribe({
         next: (resumo) => {
+          console.log("Ola");
+          console.log(resumo);
           this.resumo.set(resumo);
+
+          if(resumo == null){
+            this.competenciaFechada.set(true);  
+          }else{
+            this.competenciaFechada.set(resumo.icFechado === 'SIM');
+          }
+          
           this.carregandoResumo.set(false);
         },
         error: (erro: unknown) => {
           this.erroResumo.set(erro instanceof Error ? erro.message : 'Erro ao consultar o resumo financeiro.');
           this.carregandoResumo.set(false);
+           this.competenciaFechada.set(false);
         },
       });
+
+    this.servicoCompetencias.listarPorAno(this.anoSelecionado()).subscribe({
+      next: (competencias) => {
+        const competencia = competencias.find(item => item.nrAno === this.anoSelecionado() && item.nrMes === this.mesSelecionado());
+        this.competenciaSelecionadaId.set(competencia?.id == null ? null : Number(competencia.id));
+        this.carregandoCompetenciaId.set(false);
+      },
+      error: () => {
+        this.competenciaSelecionadaId.set(null);
+        this.carregandoCompetenciaId.set(false);
+        
+      },
+    });
   }
 
   private consultarMovimentacoes(): void {
@@ -690,6 +766,10 @@ export class ComponentePainel implements OnInit, OnDestroy {
     valor: number,
     observacao: string,
   ): void {
+    if (this.competenciaFechada()) {
+      this.erroSalvamentoNovoLancamento.set('A competência selecionada está fechada. Apenas consultas estão disponíveis.');
+      return;
+    }
     const tipo = this.tiposBasicosMovimentacao().find((item) => item.id === tipoMovimentacaoId);
     if (!tipo || data < this.dataInicioPeriodo() || data > this.dataFimPeriodo()) {
       this.erroSalvamentoNovoLancamento.set('Informe um tipo válido e uma data dentro do período selecionado.');
