@@ -17,7 +17,6 @@ interface CartaoResumo extends Cartao {
   banco: Banco;
   utilizado: number;
 }
-
 @Component({
   selector: 'app-cartao-de-credito',
   templateUrl: './cartao-de-credito.component.html',
@@ -228,8 +227,6 @@ export class CartaoDeCreditoComponent implements OnInit, OnDestroy {
   }
 
   salvarCartao(): void {
-    console.log('Salvando cartão:', this.cadastroCartaoForm.value);
-
     if (this.cadastroCartaoForm.invalid) return;
 
     const valor = this.cadastroCartaoForm.value;
@@ -255,8 +252,8 @@ export class CartaoDeCreditoComponent implements OnInit, OnDestroy {
       this.cartaoService.atualizarCartao(cartao.id, cartao).subscribe({
         next: () => {
           this.cartoesApi = this.cartaoService.getCartoesSnapshot();
-         // this.atualizarCartoes();
-          this.fecharCadastroCartao();
+          //this.atualizarCartoes();
+         // this.fecharCadastroCartao();
         },
         error: () => { this.erroCadastroCartao = 'Não foi possível atualizar o cartão.'; }
       });
@@ -287,6 +284,7 @@ export class CartaoDeCreditoComponent implements OnInit, OnDestroy {
       this.lancamentoCartaoService.adicionarLancamento(lancamentoCartao).subscribe({
         next: () => {
           this.atualizarInformacoesDaTela();
+          this.showModal = true;
           },
           error: () => { this.erroCadastroCartao = 'Não foi possível salvar o cartão.'; }
         });
@@ -294,6 +292,7 @@ export class CartaoDeCreditoComponent implements OnInit, OnDestroy {
       this.lancamentoCartaoService.atualizarLancamento(lancamentoCartao).subscribe({
         next: () => {
           this.atualizarInformacoesDaTela();
+          this.showModal = true;
           },
           error: () => { this.erroCadastroCartao = 'Não foi possível salvar o cartão.'; }
         });
@@ -328,16 +327,11 @@ export class CartaoDeCreditoComponent implements OnInit, OnDestroy {
     });
   }
 
-
-
   atualizarInformacoesDaTela(){
     this.mostrarDetalhesNoCards();
     this.carregarLancamentosPorPeriodo();
   }
   
-
-
-
   carregarLancamentosPorPeriodo(): void {
       let cartaoCreditoId: number | undefined;
       if(this.filtroBanco === 'todos'){
@@ -359,20 +353,6 @@ export class CartaoDeCreditoComponent implements OnInit, OnDestroy {
     
   }
 
- // private atualizarCartoes(): void {
- //   const contasCartao = this.cartoesApi.filter(cartao => this.cartaoEstaAtivo(cartao));
-
-    
-    /*this.cartoes = contasCartao.map((cartao, index) => {
-      const banco = this.bancos.find(item => item.id === Number(cartao.vinculoId)) || {
-        id: '', nome: 'Banco não informado', logo: '', cor: '#6366f1', corSecundaria: '#8b5cf6'
-      };
-      const utilizado = this.todosLancamentos
-        .filter(l => l.vinculoId === cartao.id && l.tipo === 'debito' && l.data >= this.dataInicial)
-        .reduce((total, l) => total + l.valor, 0);
-      return { ...cartao, banco, limite: cartao.limite || 5000 + index * 2500, utilizado };
-    });*/
-  //}
 
   private cartaoEstaAtivo(conta: Pick<Cartao, 'dataAbertura' | 'dataFechamento'>): boolean {
     const hoje = this.formatarData(new Date());

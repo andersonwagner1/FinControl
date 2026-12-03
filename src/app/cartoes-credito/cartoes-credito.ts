@@ -204,12 +204,6 @@ export class ComponenteCartoesCredito implements OnInit, OnDestroy {
     }
   }
 
-  protected fecharModalAoClicarFora(evento: MouseEvent): void {
-    if (evento.target === this.modalNovoLancamento().nativeElement) {
-      this.fecharModalNovoLancamento();
-    }
-  }
-
   protected abrirConfirmacaoExclusao(lancamento: LinhaLancamentoCartao): void {
     if (lancamento.possuiParcelasVinculadas) {
       return;
@@ -296,7 +290,6 @@ export class ComponenteCartoesCredito implements OnInit, OnDestroy {
     this.requisicaoLancamento = this.servicoCartoesCredito.lancar(lancamento).subscribe({
       next: () => {
         this.salvandoLancamento.set(false);
-        this.modalNovoLancamento().nativeElement.close();
         this.carregarLancamentos();
       },
       error: (erro: unknown) => {
@@ -309,6 +302,38 @@ export class ComponenteCartoesCredito implements OnInit, OnDestroy {
 
   protected recarregarLancamentos(): void {
     this.carregarLancamentos();
+  }
+
+  protected exportarLancamentos(): void {
+    const linhas = this.linhasLancamentos().map((lancamento) => [
+      this.formatarDataCsv(lancamento.dtMovimentacao),
+      lancamento.descricao,
+      `${lancamento.nrParcelas}x`,
+      lancamento.vlCompra.toFixed(2),
+    ]);
+    const cabecalho = ['Data', 'Descrição', 'Parcelas', 'Valor'];
+    const conteudo = [cabecalho, ...linhas]
+      .map((linha) => linha.map((valor) => this.escaparCsv(valor)).join(','))
+      .join('\r\n');
+    const arquivo = new Blob([`\uFEFF${conteudo}\r\n`], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(arquivo);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `lancamentos-cartao-${this.anoSelecionado()}-${String(this.mesSelecionado()).padStart(2, '0')}.csv`;
+    link.click();
+    URL.revokeObjectURL(url);
+  }
+
+  private formatarDataCsv(data: string | null): string {
+    if (!data) {
+      return '';
+    }
+    const [ano, mes, dia] = data.slice(0, 10).split('-');
+    return ano && mes && dia ? `${dia}/${mes}/${ano}` : data;
+  }
+
+  private escaparCsv(valor: string): string {
+    return `"${valor.replaceAll('"', '""')}"`;
   }
 
   protected recarregarCompetencias(): void {
@@ -358,8 +383,6 @@ export class ComponenteCartoesCredito implements OnInit, OnDestroy {
     this.requisicaoAtualizacao = this.servicoCartoesCredito.atualizar(original.id, dados).subscribe({
       next: () => {
         this.salvandoLancamento.set(false);
-        this.modalNovoLancamento().nativeElement.close();
-        this.lancamentoEditando.set(null);
         this.carregarLancamentos();
       },
       error: (erro: unknown) => {

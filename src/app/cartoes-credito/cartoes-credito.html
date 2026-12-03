@@ -89,7 +89,7 @@
   </article>
 </section>
 
-<dialog #modalNovoLancamento class="movement-dialog" aria-labelledby="modal-titulo" (click)="fecharModalAoClicarFora($event)">
+<dialog #modalNovoLancamento class="movement-dialog" aria-labelledby="modal-titulo" >
   <section class="movement-modal">
     <header class="movement-modal-heading">
       <div>
@@ -175,6 +175,9 @@
 <section class="transactions">
   <div class="section-heading">
     <div><h2>Lançamentos do cartão</h2><p>Compras associadas à competência selecionada.</p></div>
+  </div>
+  <div class="section-actions">
+    <button class="modal-cancel" type="button" (click)="exportarLancamentos()" [disabled]="carregandoLancamentos() || carregandoCompetencias() || linhasLancamentos().length === 0">Exportar CSV</button>
   </div>
   <div class="table-wrap">
     <table>

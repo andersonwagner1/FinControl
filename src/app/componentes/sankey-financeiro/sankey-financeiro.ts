@@ -100,21 +100,22 @@ export class ComponenteSankeyFinanceiro {
   }
 
   protected podeAbrirDetalhe(valor: number | null | undefined): boolean {
-    return valor !== null && valor !== undefined && Number.isFinite(Number(valor)) && Number(valor) !== 0;
+    return true;
+    //return valor !== null && valor !== undefined && Number.isFinite(Number(valor)) && Number(valor) !== 0;
   }
 
   protected abrirDetalhamento(linha: LinhaTabelaDashboard, tipo: TipoDetalhamento, valor: number | null | undefined): void {
-    if (!this.podeAbrirDetalhe(valor)) return;
-
+    //if (!this.podeAbrirDetalhe(valor)) return;
+   // console.log('Abrindo detalhamento para', linha, tipo, valor, linha.mes);
     const mes = this.numeroMes(linha.mes);
-    if (!mes) return;
+   // if (!mes) return;
 
     this.tituloDetalhe.set(`${this.rotulo(tipo)} · ${linha.mes} ${this.ano()}`);
     this.modalAberto.set(true);
     this.carregandoDetalhe.set(true);
     this.erroDetalhe.set(false);
     this.detalhe.set([]);
-
+//console.log('Abrindo detalhamento para', linha, tipo, valor);
     this.servico.consultarDetalhamento(this.ano(), mes, tipo).subscribe({
       next: (detalhe) => {
         this.detalhe.set(detalhe);

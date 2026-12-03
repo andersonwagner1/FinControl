@@ -1,8 +1,8 @@
 <div class="page-heading">
   <div>
     <p class="eyebrow">VISÃO GERAL</p>
-    <h1>Painel</h1>
-    <p class="subtitle">.</p>
+    <h1>Lançamento</h1>
+    <p class="subtitle">Realiza o controle de lançamento</p>
   </div>
 
 
@@ -343,6 +343,9 @@
   </button>
      <button class="modal-cancel" type="button" (click)="fecharOuAbrirMes()" [disabled]="!bancoContaSelecionada() || fechandoCompetencia() || carregandoResumo() || carregandoCompetenciaId() || !competenciaSelecionadaId()">
     {{ fechandoCompetencia() ? 'Processando...' : (competenciaFechada() ? 'Abrir Mês' : 'Fechar Mês') }}
+  </button>
+     <button class="modal-cancel" type="button" (click)="exportarMovimentacoes()" [disabled]="carregandoMovimentacoes() || !!erroMovimentacoes() || movimentacoesFiltradas().length === 0">
+    Exportar CSV
   </button>
      </div>
   </div>

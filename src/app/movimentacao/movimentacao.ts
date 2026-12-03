@@ -266,6 +266,45 @@ export class ComponentePainel implements OnInit, OnDestroy {
     this.consultarMovimentacoes();
   }
 
+  protected exportarMovimentacoes(): void {
+    const linhas = this.movimentacoesFiltradas().map((movimentacao) => [
+      this.formatarDataCsv(movimentacao.data),
+      movimentacao.tipoMovimentacao || (movimentacao.tipo === 'entrada' ? 'Entrada' : 'Saída'),
+      this.formatarNumeroCsv(movimentacao.valor),
+      movimentacao.saldo === null || movimentacao.saldo === undefined
+        ? ''
+        : this.formatarNumeroCsv(movimentacao.saldo),
+    ]);
+    const cabecalho = ['Data', 'Tipo de movimentação', 'Valor', 'Saldo'];
+    const conteudo = [cabecalho, ...linhas]
+      .map((linha) => linha.map((valor) => this.escaparCsv(valor)).join(','))
+      .join('\r\n');
+    const arquivo = new Blob([`\uFEFF${conteudo}\r\n`], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(arquivo);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `movimentacoes-${this.anoSelecionado()}-${String(this.mesSelecionado()).padStart(2, '0')}.csv`;
+    link.click();
+    URL.revokeObjectURL(url);
+  }
+
+  private formatarDataCsv(data: string | number | null): string {
+    if (data === null) {
+      return '';
+    }
+    const valor = String(data);
+    const [ano, mes, dia] = valor.slice(0, 10).split('-');
+    return ano && mes && dia ? `${dia}/${mes}/${ano}` : valor;
+  }
+
+  private formatarNumeroCsv(valor: number): string {
+    return valor.toFixed(2);
+  }
+
+  private escaparCsv(valor: string): string {
+    return `"${valor.replaceAll('"', '""')}"`;
+  }
+
   protected abrirModalNovoLancamento(): void {
     if (!this.bancoContaSelecionada() || this.carregandoBancosContas() || this.competenciaFechada()) {
       return;
