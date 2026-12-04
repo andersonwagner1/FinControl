@@ -3,7 +3,7 @@ import { inject, Injectable } from '@angular/core';
 import { catchError, forkJoin, map, Observable, throwError } from 'rxjs';
 import { RetornoApi } from '../modelos/banco-conta-disponivel';
 import { LinhaDashboardFinanceiro } from '../modelos/dashboard-financeiro';
-import { LinhaTabelaDashboard } from '../modelos/movimentacao-financeira';
+import { LinhaTabelaDashboard, SankeyFinanceiro } from '../modelos/movimentacao-financeira';
 
 interface MovimentoApi {
   id: number;
@@ -165,6 +165,26 @@ export class ServicoDashboardFinanceiro {
     );
   }
 
+  consultarSankey(ano: number, mes: number): Observable<SankeyFinanceiro> {
+    return this.http.get<any>(
+      `${this.enderecoApi}/dashboard/sanky/${ano}/${mes}`,
+    ).pipe(
+      map((resposta) => {
+        const objeto = resposta && typeof resposta === 'object'
+          ? resposta as Record<string, unknown>
+          : {};
+        if (objeto['sucesso'] === false) {
+          throw new Error(String(objeto['mensagem'] ?? 'A API retornou um fluxo Sankey invalido.'));
+        }
+        const valor = objeto['valor'] ?? resposta;
+        if (objeto['sucesso'] === false && !objeto['valor']) {
+          throw new Error(resposta.mensagem || 'A API retornou um fluxo Sankey inválido.');
+        }
+        return this.normalizarSankey(valor as SankeyFinanceiro);
+      }),
+    );
+  }
+
   private listar<T>(recurso: string): Observable<T[]> {
     return this.http.get<RetornoApi<T[]>>(`${this.enderecoApi}${recurso}`).pipe(
       map((resposta) => {
@@ -174,6 +194,52 @@ export class ServicoDashboardFinanceiro {
         return resposta.valor;
       }),
     );
+  }
+
+  private normalizarSankey(valor: SankeyFinanceiro): SankeyFinanceiro {
+    const bruto = (valor ?? {}) as unknown;
+    const objeto = bruto && typeof bruto === 'object' && !Array.isArray(bruto)
+      ? bruto as Record<string, unknown>
+      : {};
+    const dados = objeto['data'] && typeof objeto['data'] === 'object' && !Array.isArray(objeto['data'])
+      ? objeto['data'] as Record<string, unknown>
+      : objeto;
+    const listaArestas = Array.isArray(bruto) ? bruto : undefined;
+    const arestas = dados['links'] ?? dados['ligacoes'] ?? listaArestas ?? [];
+    const nodes = dados['nodes'] ?? dados['nos'] ?? this.criarNosSankey(arestas);
+    return {
+      nodes: Array.isArray(nodes) ? nodes.map((no) => {
+        const item = (no ?? {}) as Record<string, unknown>;
+        const name = String(item['name'] ?? item['id'] ?? '');
+        return { name, label: String(item['label'] ?? item['name'] ?? item['id'] ?? name) };
+      }).filter((no) => no.name) : [],
+      links: Array.isArray(arestas) ? arestas.map((link) => {
+        const item = (link ?? {}) as Record<string, unknown>;
+        return {
+          source: String(item['source'] ?? item['origem'] ?? ''),
+          target: String(item['target'] ?? item['destino'] ?? ''),
+          value: Number(item['value'] ?? item['valor'] ?? 0),
+        };
+      }).filter((link) => link.source && link.target) : [],
+      totalEntradas: Number(dados['totalEntradas'] ?? 0),
+      totalSaidas: Number(dados['totalSaidas'] ?? 0),
+      saldoRemanescente: Number(dados['saldoRemanescente'] ?? 0),
+      deficit: Number(dados['deficit'] ?? 0),
+    };
+  }
+
+  private criarNosSankey(arestas: unknown): Array<{ name: string; label: string }> {
+    const nomes = new Set<string>();
+    if (Array.isArray(arestas)) {
+      for (const aresta of arestas) {
+        const item = (aresta ?? {}) as Record<string, unknown>;
+        const origem = String(item['source'] ?? item['origem'] ?? '');
+        const destino = String(item['target'] ?? item['destino'] ?? '');
+        if (origem) nomes.add(origem);
+        if (destino) nomes.add(destino);
+      }
+    }
+    return [...nomes].map((name) => ({ name, label: name }));
   }
 
   private mapearTipo(tipo: string): string {

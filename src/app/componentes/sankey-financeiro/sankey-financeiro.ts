@@ -1,11 +1,11 @@
 import { CurrencyPipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal } from '@angular/core';
 import type { EChartsOption } from 'echarts';
 import { NgxEchartsModule } from 'ngx-echarts';
 import {
   LinhaTabelaDashboard,
-  montarFluxoSankey,
   MovimentacaoFinanceira,
+  SankeyFinanceiro,
 } from '../../modelos/movimentacao-financeira';
 import { DetalheTabelaDashboard, ServicoDashboardFinanceiro } from '../../servicos/dashboard-financeiro';
 
@@ -23,6 +23,7 @@ export class ComponenteSankeyFinanceiro {
   readonly movimentacoes = input<readonly MovimentacaoFinanceira[]>([]);
   readonly linhasMensais = input<readonly LinhaTabelaDashboard[]>([]);
   readonly ano = input(new Date().getFullYear());
+  readonly mes = input(new Date().getMonth() + 1);
   readonly saldoAnterior = input(0);
   readonly temaEscuro = input(false);
   protected readonly modalAberto = signal(false);
@@ -30,12 +31,34 @@ export class ComponenteSankeyFinanceiro {
   protected readonly erroDetalhe = signal(false);
   protected readonly detalhe = signal<DetalheTabelaDashboard[]>([]);
   protected readonly tituloDetalhe = signal('');
-  protected readonly fluxo = computed(() => montarFluxoSankey(this.movimentacoes(), this.saldoAnterior()));
+  protected readonly fluxo = signal<SankeyFinanceiro>({
+    nodes: [], links: [], totalEntradas: 0, totalSaidas: 0, saldoRemanescente: 0, deficit: 0,
+  });
   protected readonly linhasMensaisFiltradas = computed(() => this.linhasMensais());
+  private requisicaoSankey = 0;
+  private readonly carregarFluxoSankey = effect(() => {
+    const ano = this.ano();
+    const mes = this.mes();
+    if (!Number.isInteger(ano) || !Number.isInteger(mes) || mes < 1 || mes > 12) return;
+
+    const requisicao = ++this.requisicaoSankey;
+    this.servico.consultarSankey(ano, mes).subscribe({
+      next: (fluxo) => {
+        if (requisicao === this.requisicaoSankey) this.fluxo.set(fluxo);
+      },
+      error: () => {
+        if (requisicao === this.requisicaoSankey) {
+          this.fluxo.set({ nodes: [], links: [], totalEntradas: 0, totalSaidas: 0, saldoRemanescente: 0, deficit: 0 });
+        }
+      },
+    });
+  });
   protected readonly opcoes = computed<EChartsOption>(() => {
     const fluxo = this.fluxo();
+    const nodes = Array.isArray(fluxo?.nodes) ? fluxo.nodes : [];
+    const links = Array.isArray(fluxo?.links) ? fluxo.links : [];
     const moeda = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
-    const rotulos = new Map(fluxo.nodes.map((no) => [no.name, no.label]));
+    const rotulos = new Map(nodes.map((no) => [no.name, no.label]));
 
     return {
       aria: { enabled: true, description: 'Fluxo das entradas, saídas e saldo da conta corrente no período.' },
@@ -62,8 +85,8 @@ export class ComponenteSankeyFinanceiro {
       series: [{
         type: 'sankey',
         orient: 'horizontal',
-        data: fluxo.nodes.map(({ name }) => ({ name })),
-        links: fluxo.links,
+        data: nodes.map(({ name }) => ({ name })),
+        links,
         nodeAlign: 'justify',
         nodeGap: 18,
         nodeWidth: 18,
